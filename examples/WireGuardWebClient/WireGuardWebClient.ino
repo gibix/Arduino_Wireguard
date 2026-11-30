@@ -16,8 +16,10 @@
 char ssid[] = SECRET_SSID;
 char pass[] = SECRET_PASS;
 
-// The server to connect to through the VPN tunnel
-char server[] = "1.1.1.1";
+// The server to connect to through the VPN tunnel. It must be inside the
+// WG_LOCAL_IP subnet (e.g. the WireGuard server itself at 10.0.0.1): other
+// destinations are not routed through the tunnel.
+char server[] = "10.0.0.1";
 
 ZephyrClient client;
 
@@ -56,7 +58,7 @@ void setup() {
 
   // Make HTTP request through the tunnel
   Serial.println("Connecting to server...");
-  if (client.connect(server, 101010)) {
+  if (client.connect(server, 80)) {
     Serial.println("Connected");
     client.println("GET / HTTP/1.1");
     client.print("Host: ");

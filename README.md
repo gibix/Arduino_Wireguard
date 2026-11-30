@@ -6,9 +6,10 @@ alternatives.
 ## Setup
 
 - Install [ArduinoCore-Zephyr](https://github.com/arduino/ArduinoCore-zephyr)
-- There is an official PR pending, setup the [fork](https://github.com/gibix/zephyr/tree/zephyr-arduino-wireguard)
+  based on Zephyr 4.5 or newer, with the loader exports from
+  [PR #681](https://github.com/arduino/ArduinoCore-zephyr/pull/681).
 
-Add this to you board variant `.conf`
+Add this to your board variant `.conf` and rebuild the loader:
 
 ```txt
 CONFIG_WIREGUARD=y
@@ -19,39 +20,16 @@ CONFIG_NET_IF_UNICAST_IPV4_ADDR_COUNT=2
 CONFIG_NET_RX_STACK_SIZE=2560
 ```
 
-Add exported symbols
+`CONFIG_WIREGUARD` selects `NET_L2_VIRTUAL` and `BASE64`, which enable the
+remaining exports.
 
-```
-#if defined(CONFIG_NETWORKING)
-FORCE_EXPORT_SYM(net_if_foreach);
-FORCE_EXPORT_SYM(net_if_down);
-FORCE_EXPORT_SYM(net_if_up);
-FORCE_EXPORT_SYM(net_if_get_by_iface);
-#if defined(CONFIG_NET_IPV4)
-FORCE_EXPORT_SYM(net_if_ipv4_maddr_add);
-FORCE_EXPORT_SYM(net_if_ipv4_maddr_join);
-FORCE_EXPORT_SYM(net_if_ipv4_set_gw);
-FORCE_EXPORT_SYM(net_if_ipv4_addr_add);
-FORCE_EXPORT_SYM(net_if_ipv4_set_netmask);
-FORCE_EXPORT_SYM(net_if_ipv4_set_netmask_by_addr);
-#endif
-FORCE_EXPORT_SYM(net_if_lookup_by_dev);
-FORCE_EXPORT_SYM(net_ipaddr_parse);
-FORCE_EXPORT_SYM(net_ipaddr_parse_mask);
-FORCE_EXPORT_SYM(net_mask_len_to_netmask);
-#endif
+## Routing
 
-#if defined(CONFIG_NET_L2_VIRTUAL)
-FORCE_EXPORT_SYM(_net_l2_VIRTUAL);
-FORCE_EXPORT_SYM(net_mgmt_NET_REQUEST_VIRTUAL_INTERFACE_SET_PRIVATE_KEY);
-#endif
-
-#if defined(CONFIG_WIREGUARD)
-FORCE_EXPORT_SYM(wireguard_peer_add);
-FORCE_EXPORT_SYM(wireguard_peer_remove);
-FORCE_EXPORT_SYM(wireguard_peer_keepalive);
-#endif
-```
+The tunnel is split: only traffic to addresses inside the `localIP` subnet
+passed to `WireGuard.begin()` (e.g. `10.0.0.0/24`) goes through the VPN.
+Everything else keeps using the default interface. Sending all traffic
+through the tunnel would need an IPv4 route for the endpoint via the
+physical interface, which is not available to sketches.
 
 ## Why
 

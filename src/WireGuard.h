@@ -24,6 +24,9 @@ extern "C" {
 }
 #endif
 
+/** Default WireGuard UDP port, used when the endpoint has no port */
+#define WIREGUARD_DEFAULT_PORT 51820
+
 class WireGuardClass {
 public:
 	/**
@@ -32,10 +35,16 @@ public:
 	 * @param localIP     VPN local address in CIDR notation, e.g. "10.0.0.2/24"
 	 * @param privateKey  Base64-encoded private key
 	 * @param remotePubKey Base64-encoded public key of the remote peer
-	 * @param endpoint    Peer endpoint as "ip:port", e.g. "203.0.113.1:51820"
+	 * @param endpoint    Peer endpoint as "ip[:port]", e.g. "203.0.113.1:51820";
+	 *                    the port defaults to WIREGUARD_DEFAULT_PORT (51820)
 	 * @param allowedIPs  Comma-separated allowed IPs in CIDR, default "0.0.0.0/0"
 	 * @param keepalive   Persistent keepalive interval in seconds, default 25
 	 * @return 0 on success, negative errno on failure
+	 *
+	 * Split tunnel only: Zephyr sends a packet through the tunnel only when
+	 * its destination is inside the @p localIP subnet; everything else keeps
+	 * using the default interface (e.g. WiFi). Calling begin() again first
+	 * tears down the previous tunnel.
 	 */
 	int begin(const char *localIP, const char *privateKey,
 		  const char *remotePubKey, const char *endpoint,
@@ -51,8 +60,14 @@ public:
 private:
 	struct net_if *_vpn_iface = nullptr;
 	int _peer_id = -1;
+	struct net_in_addr _local_addr = {};
+	bool _addr_added = false;
 
 	struct net_if *findVPNInterface();
+	int setPrivateKey(const char *privateKey);
+	int addLocalAddress(const char *localIP);
+	int addPeer(const char *remotePubKey, const char *endpoint,
+		    const char *allowedIPs, int keepalive);
 };
 
 extern WireGuardClass WireGuard;
